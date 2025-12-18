@@ -458,8 +458,8 @@ If you use this toolkit in your research, please cite:
 ```bibtex
 @software{cosmo_fit_kit,
   title = {Cosmo Fit Kit: A Python Toolkit for Cosmological Parameter Estimation},
-  author = {Your Name},
-  year = {2024},
-  url = {https://github.com/yourusername/cosmo-fit-kit}
+  author = {M3C3I},
+  year = {2025},
+  url = {https://github.com/M3C3I/cosmo-fit-kit}
 }
 ```
