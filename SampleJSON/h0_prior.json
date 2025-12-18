@@ -1,0 +1,6 @@
+{
+  "dataset_type": "h0prior",
+  "name": "riess_2022",
+  "H0_mean_km_s_Mpc": 73.04,
+  "H0_sigma_km_s_Mpc": 1.04
+}

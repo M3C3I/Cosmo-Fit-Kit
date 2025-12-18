@@ -1,0 +1,12 @@
+{
+  "dataset_type": "bao",
+  "name": "toy_bao",
+  "entries": [
+    {"z": 0.38, "observable": "DM_over_rd", "value": 10.27, "sigma": 0.15},
+    {"z": 0.38, "observable": "DH_over_rd", "value": 25.00, "sigma": 0.76},
+    {"z": 0.51, "observable": "DM_over_rd", "value": 13.38, "sigma": 0.18},
+    {"z": 0.51, "observable": "DH_over_rd", "value": 22.33, "sigma": 0.58},
+    {"z": 0.61, "observable": "DM_over_rd", "value": 15.45, "sigma": 0.20},
+    {"z": 0.61, "observable": "DH_over_rd", "value": 20.85, "sigma": 0.52}
+  ]
+}

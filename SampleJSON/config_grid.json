@@ -1,0 +1,74 @@
+{
+  "method": "grid",
+  "model": "flat_lcdm",
+  "rd_mode": "predicted",
+  "include_radiation": true,
+  "Tcmb_K": 2.7255,
+  "Neff": 3.046,
+  "integration": {
+    "method": "simpson_grid_interp",
+    "rtol": 1e-8,
+    "atol": 0.0,
+    "n0": 1024,
+    "nmax": 65536
+  },
+  "datasets": [
+    "toy_sn.json",
+    "toy_bao.json"
+  ],
+  "params": [
+    {
+      "name": "H0_km_s_Mpc",
+      "target": "cosmo",
+      "prior": "uniform",
+      "min": 60.0,
+      "max": 80.0,
+      "grid": [65.0, 66.0, 67.0, 68.0, 69.0, 70.0, 71.0, 72.0, 73.0, 74.0, 75.0]
+    },
+    {
+      "name": "Omega_b_h2",
+      "target": "cosmo",
+      "prior": "fixed",
+      "value": 0.02237
+    },
+    {
+      "name": "Omega_c_h2",
+      "target": "cosmo",
+      "prior": "uniform",
+      "min": 0.10,
+      "max": 0.14,
+      "grid": [0.110, 0.115, 0.120, 0.125, 0.130]
+    },
+    {
+      "name": "Omega_k",
+      "target": "cosmo",
+      "prior": "fixed",
+      "value": 0.0
+    },
+    {
+      "name": "w0",
+      "target": "cosmo",
+      "prior": "fixed",
+      "value": -1.0
+    },
+    {
+      "name": "wa",
+      "target": "cosmo",
+      "prior": "fixed",
+      "value": 0.0
+    },
+    {
+      "name": "M_abs_mag",
+      "target": "nuisance",
+      "prior": "uniform",
+      "min": -20.0,
+      "max": -18.0,
+      "grid": [-19.5, -19.4, -19.3, -19.2, -19.1, -19.0]
+    }
+  ],
+  "grid_max_evals": 500,
+  "mh_n_steps": 1000,
+  "mh_burn_in": 100,
+  "mh_thin": 1,
+  "mh_seed": 42
+}
