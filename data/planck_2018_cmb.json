@@ -1,0 +1,35 @@
+{
+  "dataset_type": "cmb",
+  "name": "planck_2018_compressed",
+  "labels": [
+    "R",
+    "l_A",
+    "Omega_b_h2"
+  ],
+  "y_obs": [
+    1.7502,
+    301.471,
+    0.02237
+  ],
+  "cov": [
+    [
+      2.116e-05,
+      -0.001242,
+      -6.21e-08
+    ],
+    [
+      -0.001242,
+      0.081,
+      3.645e-06
+    ],
+    [
+      -6.21e-08,
+      3.645e-06,
+      2.25e-08
+    ]
+  ],
+  "_metadata": {
+    "reference": "Planck Collaboration 2020, A&A, 641, A6; Chen et al. 2019",
+    "description": "Planck 2018 compressed CMB constraints (R, l_A, Omega_b_h2)"
+  }
+}

@@ -42,6 +42,25 @@ python fit.py --config path/to/config.json
 python gui.py
 ```
 
+### Fetch Real Cosmological Data
+
+```bash
+# Interactive mode - guided dataset building
+python data_fetcher.py
+
+# List all available built-in datasets
+python data_fetcher.py --list
+
+# Get a built-in dataset (e.g., SH0ES H0 prior)
+python data_fetcher.py --get shoes_2022 --output h0_shoes.json
+
+# Fetch Pantheon+ supernova data
+python data_fetcher.py --fetch-pantheon --output pantheon.json
+
+# Fetch with full covariance matrix (large file)
+python data_fetcher.py --fetch-pantheon --with-cov --output pantheon_full.json
+```
+
 ## Configuration
 
 The toolkit is driven by a JSON configuration file. Below is the complete specification.
@@ -403,7 +422,143 @@ H0_km_s_Mpc,Omega_b_h2,logpost
 
 4. **Convergence**: Run multiple chains with different seeds and compare
 
+## Data Fetcher
+
+The `data_fetcher.py` module provides access to real cosmological data from public repositories and includes built-in measurements from major surveys.
+
+### Available Built-in Datasets
+
+#### H0 Priors
+| ID | Description | Value | Reference |
+|----|-------------|-------|-----------|
+| `shoes_2022` | SH0ES Cepheid distance ladder | 73.04 ± 1.04 | Riess et al. 2022 |
+| `shoes_2019` | SH0ES 2019 measurement | 74.03 ± 1.42 | Riess et al. 2019 |
+| `freedman_2020_trgb` | TRGB distance ladder | 69.8 ± 1.9 | Freedman et al. 2020 |
+| `planck_2018` | CMB-inferred (ΛCDM) | 67.4 ± 0.5 | Planck 2020 |
+| `h0licow_2020` | Strong lensing time delay | 73.3 ± 1.8 | Wong et al. 2020 |
+| `megamaser_2020` | Megamaser Cosmology Project | 73.9 ± 3.0 | Pesce et al. 2020 |
+
+#### BAO Measurements
+| ID | Redshift | Survey | Reference |
+|----|----------|--------|-----------|
+| `6dfgs_2011` | z=0.106 | 6dFGS | Beutler et al. 2011 |
+| `sdss_dr7_mgs` | z=0.15 | SDSS MGS | Ross et al. 2015 |
+| `boss_dr12_lowz` | z=0.32 | BOSS LOWZ | Alam et al. 2017 |
+| `boss_dr12_cmass` | z=0.57 | BOSS CMASS | Alam et al. 2017 |
+| `eboss_dr16_lrg` | z=0.698 | eBOSS LRG | Bautista et al. 2021 |
+| `eboss_dr16_elg` | z=0.845 | eBOSS ELG | de Mattia et al. 2021 |
+| `eboss_dr16_qso` | z=1.48 | eBOSS QSO | Neveux et al. 2020 |
+| `eboss_dr16_lya` | z=2.33 | eBOSS Ly-α | du Mas des Bourboux et al. 2020 |
+| `desi_dr1_bgs` | z=0.295 | DESI BGS | DESI 2024 |
+| `desi_dr1_lrg1` | z=0.51 | DESI LRG | DESI 2024 |
+
+#### CMB Compressed
+| ID | Parameters | Reference |
+|----|------------|-----------|
+| `planck_2018_compressed` | R, l_A, Ω_b h² | Planck 2020 |
+| `planck_2018_R_lA` | R, l_A | Planck 2020 |
+
+#### Fetchable SN Datasets
+| ID | Description | Source |
+|----|-------------|--------|
+| `pantheon_plus` | 1701 Type Ia SNe | GitHub/PantheonPlusSH0ES |
+
+### Usage Examples
+
+#### Python API
+
+```python
+from data_fetcher import (
+    get_builtin_dataset,
+    fetch_pantheon_plus,
+    save_dataset,
+    list_available_datasets
+)
+
+# List all available datasets
+datasets = list_available_datasets()
+print(datasets)
+
+# Get a built-in H0 prior
+h0_data = get_builtin_dataset("shoes_2022")
+save_dataset(h0_data, "shoes_h0.json")
+
+# Get BAO measurements
+bao_boss = get_builtin_dataset("boss_dr12_cmass")
+bao_eboss = get_builtin_dataset("eboss_dr16_lrg")
+
+# Fetch Pantheon+ supernovae (downloads from GitHub)
+sn_data = fetch_pantheon_plus(
+    output_path="pantheon_plus.json",
+    include_covariance=False,  # True for full cov (large file)
+    z_min=0.01,
+    z_max=2.0,
+    max_sne=500  # Limit for faster testing
+)
+
+# Get compressed CMB constraints
+cmb_data = get_builtin_dataset("planck_2018_compressed")
+```
+
+#### Command Line
+
+```bash
+# Interactive mode - guided through all options
+python data_fetcher.py
+
+# List all available datasets with references
+python data_fetcher.py --list
+
+# Export a built-in dataset to JSON
+python data_fetcher.py --get boss_dr12_cmass -o bao_boss.json
+python data_fetcher.py --get shoes_2022 -o h0_prior.json
+
+# Fetch Pantheon+ (diagonal uncertainties only, faster)
+python data_fetcher.py --fetch-pantheon -o pantheon.json
+
+# Fetch Pantheon+ with full covariance (larger download)
+python data_fetcher.py --fetch-pantheon --with-cov -o pantheon_full.json
+
+# Fetch subset of Pantheon+ data
+python data_fetcher.py --fetch-pantheon --z-min 0.01 --z-max 1.0 --max-sne 200 -o pantheon_subset.json
+```
+
+### Interactive Mode
+
+Running `python data_fetcher.py` without arguments starts an interactive session:
+
+```
+============================================================
+  COSMO FIT KIT - Interactive Dataset Builder
+============================================================
+
+What would you like to do?
+
+  1. List available built-in datasets
+  2. Load a built-in dataset
+  3. Fetch Pantheon+ supernova data
+  4. Build a custom H0 prior
+  5. Build a custom BAO dataset
+  6. Build a custom SN dataset
+  7. Exit
+
+Choice (1/2/3/4/5/6/7):
+```
+
+This is useful for:
+- Exploring available datasets
+- Creating custom datasets with your own measurements
+- Building datasets from published values not in the built-in catalog
+
 ## Module Reference
+
+### data_fetcher.py
+
+Data acquisition from public repositories:
+- Fetch Pantheon+ supernovae from GitHub
+- Built-in catalog of H0, BAO, and CMB measurements
+- Interactive dataset builder
+- Automatic JSON formatting
 
 ### cosmology.py
 

@@ -1,0 +1,10 @@
+{
+  "dataset_type": "h0prior",
+  "name": "shoes_2022",
+  "H0_mean_km_s_Mpc": 73.04,
+  "H0_sigma_km_s_Mpc": 1.04,
+  "_metadata": {
+    "reference": "Riess et al. 2022, ApJ, 934, L7 (arXiv:2112.04510)",
+    "description": "SH0ES 2022 Cepheid distance ladder measurement"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "dataset_type": "bao",
+  "name": "boss_dr12_cmass",
+  "entries": [
+    {
+      "z": 0.57,
+      "observable": "DM_over_rd",
+      "value": 14.9448,
+      "sigma": 0.2106
+    },
+    {
+      "z": 0.57,
+      "observable": "DH_over_rd",
+      "value": 20.7667,
+      "sigma": 0.4933
+    }
+  ],
+  "cov": [
+    [
+      0.04435,
+      -0.05765
+    ],
+    [
+      -0.05765,
+      0.2433
+    ]
+  ],
+  "_metadata": {
+    "reference": "Alam et al. 2017, MNRAS, 470, 2617",
+    "description": "BOSS DR12 CMASS galaxy sample BAO at z=0.57"
+  }
+}

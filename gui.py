@@ -19,6 +19,24 @@ from tkinter import ttk, filedialog, messagebox
 from fit import load_config, build_logposterior, run_grid, run_mh  # type: ignore
 from datasets import load_datasets, SNData, BAOData, H0Prior, CMBCompressedData  # type: ignore
 
+# Try to import data_fetcher for the dataset fetching UI
+try:
+    from data_fetcher import (
+        get_datasets_by_category,
+        get_builtin_dataset,
+        fetch_dataset_for_gui,
+        get_dataset_info,
+        DatasetInfo,
+        H0_MEASUREMENTS,
+        BAO_MEASUREMENTS,
+        CMB_COMPRESSED,
+        SN_SOURCES,
+        clear_cache,
+    )
+    DATA_FETCHER_AVAILABLE = True
+except ImportError:
+    DATA_FETCHER_AVAILABLE = False
+
 
 def _open_file(path: str) -> None:
     p = Path(path)
@@ -68,7 +86,7 @@ class App(ttk.Frame):
     def __init__(self, master: tk.Tk) -> None:
         super().__init__(master)
         self.master.title("Cosmo Fit Kit")
-        self.master.geometry("1000x750")
+        self.master.geometry("1100x850")
 
         self.msg_q: queue.Queue[str] = queue.Queue()
         self.worker: threading.Thread | None = None
@@ -77,6 +95,12 @@ class App(ttk.Frame):
         self.config_path = tk.StringVar(value="")
         self.output_dir = tk.StringVar(value="")  # default = config dir
         self.status = tk.StringVar(value="Choose a config.json to begin.")
+        
+        # Data fetcher variables
+        self.dataset_category = tk.StringVar(value="")
+        self.dataset_choice = tk.StringVar(value="")
+        self.dataset_output_dir = tk.StringVar(value="")
+        self.force_download = tk.BooleanVar(value=False)
 
         self._build_ui()
         self._poll_queue()
@@ -85,7 +109,20 @@ class App(ttk.Frame):
     def _build_ui(self) -> None:
         pad = {"padx": 8, "pady": 6}
 
-        top = ttk.LabelFrame(self, text="Inputs")
+        # Create a notebook (tabbed interface)
+        notebook = ttk.Notebook(self)
+        notebook.pack(fill="both", expand=True, **pad)
+        
+        # Tab 1: Fitting
+        fit_frame = ttk.Frame(notebook)
+        notebook.add(fit_frame, text="  Fitting  ")
+        
+        # Tab 2: Data Fetcher
+        fetch_frame = ttk.Frame(notebook)
+        notebook.add(fetch_frame, text="  Dataset Fetcher  ")
+        
+        # =========== FITTING TAB ===========
+        top = ttk.LabelFrame(fit_frame, text="Inputs")
         top.pack(fill="x", **pad)
 
         r0 = ttk.Frame(top)
@@ -117,7 +154,7 @@ class App(ttk.Frame):
         self.btn_open_results.pack(side="left", padx=20)
         self.btn_open_chain.pack(side="left", padx=4)
 
-        mid = ttk.Frame(self)
+        mid = ttk.Frame(fit_frame)
         mid.pack(fill="x", **pad)
 
         ttk.Label(mid, textvariable=self.status).pack(side="left")
@@ -125,19 +162,262 @@ class App(ttk.Frame):
         self.pbar = ttk.Progressbar(mid, mode="indeterminate")
         self.pbar.pack(side="right", fill="x", expand=True, padx=8)
 
-        summaryf = ttk.LabelFrame(self, text="Summary")
+        summaryf = ttk.LabelFrame(fit_frame, text="Summary")
         summaryf.pack(fill="x", **pad)
 
         self.summary = tk.Text(summaryf, height=8, wrap="word")
         self.summary.pack(fill="x", expand=False, padx=8, pady=8)
 
-        logf = ttk.LabelFrame(self, text="Log")
+        logf = ttk.LabelFrame(fit_frame, text="Log")
         logf.pack(fill="both", expand=True, **pad)
 
         self.log = tk.Text(logf, wrap="word")
         self.log.pack(fill="both", expand=True, padx=8, pady=8)
 
+        # =========== DATA FETCHER TAB ===========
+        self._build_fetcher_ui(fetch_frame, pad)
+
         self.pack(fill="both", expand=True)
+    
+    def _build_fetcher_ui(self, parent: ttk.Frame, pad: dict) -> None:
+        """Build the data fetcher tab UI."""
+        if not DATA_FETCHER_AVAILABLE:
+            ttk.Label(
+                parent, 
+                text="Data fetcher not available.\nEnsure data_fetcher.py is in the same directory.",
+                font=("TkDefaultFont", 12)
+            ).pack(pady=50)
+            return
+        
+        # Dataset selection frame
+        select_frame = ttk.LabelFrame(parent, text="Select Dataset")
+        select_frame.pack(fill="x", **pad)
+        
+        # Category dropdown
+        cat_row = ttk.Frame(select_frame)
+        cat_row.pack(fill="x", **pad)
+        
+        ttk.Label(cat_row, text="Category:", width=15).pack(side="left")
+        categories = list(get_datasets_by_category().keys())
+        self.category_combo = ttk.Combobox(
+            cat_row, 
+            textvariable=self.dataset_category,
+            values=categories,
+            state="readonly",
+            width=40
+        )
+        self.category_combo.pack(side="left", padx=8)
+        self.category_combo.bind("<<ComboboxSelected>>", self._on_category_change)
+        
+        # Dataset dropdown
+        ds_row = ttk.Frame(select_frame)
+        ds_row.pack(fill="x", **pad)
+        
+        ttk.Label(ds_row, text="Dataset:", width=15).pack(side="left")
+        self.dataset_combo = ttk.Combobox(
+            ds_row, 
+            textvariable=self.dataset_choice,
+            values=[],
+            state="readonly",
+            width=40
+        )
+        self.dataset_combo.pack(side="left", padx=8)
+        self.dataset_combo.bind("<<ComboboxSelected>>", self._on_dataset_change)
+        
+        # Dataset info display
+        info_frame = ttk.LabelFrame(parent, text="Dataset Information")
+        info_frame.pack(fill="x", **pad)
+        
+        self.dataset_info_text = tk.Text(info_frame, height=6, wrap="word", state="disabled")
+        self.dataset_info_text.pack(fill="x", padx=8, pady=8)
+        
+        # Output settings
+        out_frame = ttk.LabelFrame(parent, text="Output Settings")
+        out_frame.pack(fill="x", **pad)
+        
+        out_row1 = ttk.Frame(out_frame)
+        out_row1.pack(fill="x", **pad)
+        
+        ttk.Label(out_row1, text="Output directory:", width=15).pack(side="left")
+        ttk.Entry(out_row1, textvariable=self.dataset_output_dir, width=50).pack(side="left", padx=8)
+        ttk.Button(out_row1, text="Browse…", command=self._browse_dataset_outdir).pack(side="left")
+        
+        out_row2 = ttk.Frame(out_frame)
+        out_row2.pack(fill="x", **pad)
+        
+        ttk.Checkbutton(
+            out_row2, 
+            text="Force re-download (ignore cache)", 
+            variable=self.force_download
+        ).pack(side="left", padx=8)
+        
+        # Action buttons
+        btn_frame = ttk.Frame(parent)
+        btn_frame.pack(fill="x", **pad)
+        
+        self.btn_fetch = ttk.Button(
+            btn_frame, 
+            text="Fetch / Save Dataset", 
+            command=self._fetch_dataset,
+            width=25
+        )
+        self.btn_fetch.pack(side="left", padx=8)
+        
+        self.btn_fetch_all_bao = ttk.Button(
+            btn_frame, 
+            text="Fetch All BAO Datasets", 
+            command=self._fetch_all_bao,
+            width=25
+        )
+        self.btn_fetch_all_bao.pack(side="left", padx=8)
+        
+        ttk.Button(
+            btn_frame, 
+            text="Clear Download Cache", 
+            command=self._clear_cache,
+            width=20
+        ).pack(side="left", padx=8)
+        
+        # Fetch log
+        log_frame = ttk.LabelFrame(parent, text="Fetch Log")
+        log_frame.pack(fill="both", expand=True, **pad)
+        
+        self.fetch_log = tk.Text(log_frame, wrap="word", height=15)
+        self.fetch_log.pack(fill="both", expand=True, padx=8, pady=8)
+        
+        # Initialize with first category
+        if categories:
+            self.dataset_category.set(categories[0])
+            self._on_category_change(None)
+    
+    def _on_category_change(self, event) -> None:
+        """Handle category dropdown change."""
+        category = self.dataset_category.get()
+        if not category:
+            return
+        
+        datasets_by_cat = get_datasets_by_category()
+        if category in datasets_by_cat:
+            dataset_ids = sorted(datasets_by_cat[category].keys())
+            self.dataset_combo["values"] = dataset_ids
+            if dataset_ids:
+                self.dataset_choice.set(dataset_ids[0])
+                self._on_dataset_change(None)
+    
+    def _on_dataset_change(self, event) -> None:
+        """Handle dataset dropdown change."""
+        dataset_id = self.dataset_choice.get()
+        if not dataset_id:
+            return
+        
+        info = get_dataset_info(dataset_id)
+        if info:
+            self.dataset_info_text.config(state="normal")
+            self.dataset_info_text.delete("1.0", "end")
+            
+            lines = [
+                f"Name: {info.name}",
+                f"Type: {info.dataset_type}",
+                f"Description: {info.description}",
+                f"Reference: {info.reference}",
+            ]
+            
+            if info.source_url:
+                lines.append(f"Source: {info.source_url[:80]}...")
+            
+            if info.data:
+                if info.dataset_type == "h0prior":
+                    h0_data = info.data
+                    lines.append(f"H0 = {h0_data.get('H0_mean_km_s_Mpc', '?')} ± {h0_data.get('H0_sigma_km_s_Mpc', '?')} km/s/Mpc")
+                elif info.dataset_type == "bao":
+                    entries = info.data.get("entries", [])
+                    z_vals = [str(e.get("z", "?")) for e in entries[:3]]
+                    lines.append(f"Redshifts: z = {', '.join(z_vals)}{'...' if len(entries) > 3 else ''}")
+            
+            self.dataset_info_text.insert("1.0", "\n".join(lines))
+            self.dataset_info_text.config(state="disabled")
+    
+    def _browse_dataset_outdir(self) -> None:
+        """Browse for dataset output directory."""
+        d = filedialog.askdirectory(title="Select output directory for datasets")
+        if d:
+            self.dataset_output_dir.set(d)
+    
+    def _fetch_log(self, msg: str) -> None:
+        """Add message to fetch log."""
+        self.fetch_log.insert("end", msg + "\n")
+        self.fetch_log.see("end")
+        self.fetch_log.update_idletasks()
+    
+    def _fetch_dataset(self) -> None:
+        """Fetch the selected dataset."""
+        dataset_id = self.dataset_choice.get()
+        if not dataset_id:
+            messagebox.showwarning("No dataset", "Please select a dataset first.")
+            return
+        
+        out_dir = self.dataset_output_dir.get().strip()
+        if not out_dir:
+            messagebox.showwarning("No output directory", "Please select an output directory.")
+            return
+        
+        out_path = Path(out_dir) / f"{dataset_id}.json"
+        
+        self._fetch_log(f"Fetching {dataset_id}...")
+        
+        try:
+            success, msg, _ = fetch_dataset_for_gui(
+                dataset_id,
+                out_path,
+                force_download=self.force_download.get()
+            )
+            
+            if success:
+                self._fetch_log(f"✅ {msg}")
+            else:
+                self._fetch_log(f"❌ {msg}")
+                
+        except Exception as e:
+            self._fetch_log(f"❌ Error: {e}")
+    
+    def _fetch_all_bao(self) -> None:
+        """Fetch all BAO datasets."""
+        out_dir = self.dataset_output_dir.get().strip()
+        if not out_dir:
+            messagebox.showwarning("No output directory", "Please select an output directory.")
+            return
+        
+        self._fetch_log("\n=== Fetching all BAO datasets ===")
+        
+        success_count = 0
+        fail_count = 0
+        
+        for dataset_id in sorted(BAO_MEASUREMENTS.keys()):
+            out_path = Path(out_dir) / f"{dataset_id}.json"
+            
+            try:
+                success, msg, _ = fetch_dataset_for_gui(dataset_id, out_path)
+                if success:
+                    self._fetch_log(f"✅ {dataset_id}")
+                    success_count += 1
+                else:
+                    self._fetch_log(f"❌ {dataset_id}: {msg}")
+                    fail_count += 1
+            except Exception as e:
+                self._fetch_log(f"❌ {dataset_id}: {e}")
+                fail_count += 1
+        
+        self._fetch_log(f"\nDone: {success_count} succeeded, {fail_count} failed")
+    
+    def _clear_cache(self) -> None:
+        """Clear the download cache."""
+        try:
+            clear_cache()
+            self._fetch_log("✅ Cache cleared")
+            messagebox.showinfo("Cache cleared", "Download cache has been cleared.")
+        except Exception as e:
+            self._fetch_log(f"❌ Error clearing cache: {e}")
+            messagebox.showerror("Error", f"Failed to clear cache: {e}")
 
     def _browse_config(self) -> None:
         path = filedialog.askopenfilename(
